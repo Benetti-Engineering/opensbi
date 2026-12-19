@@ -92,8 +92,27 @@
 #define HSTATUS_VSBE			_UL(0x00000020)
 
 #define MTVEC_MODE			_UL(0x00000003)
+#define MTVEC_MODE_CLIC			_UL(0x00000003)
+/* In CLIC mode xtvec[5:2] is the submode and the base is 64-byte aligned */
+#define MTVEC_CLIC_MODE_MASK		_UL(0x0000003f)
+#define MTVEC_CLIC_ALIGN_SHIFT		6
 
 #define MCAUSE_IRQ_MASK			(_UL(1) << (__riscv_xlen - 1))
+
+/* Additional xcause fields in CLIC mode */
+#define XCAUSE_CLIC_EXCCODE		_UL(0x00000fff)
+#define XCAUSE_CLIC_XPIL		_UL(0x00ff0000)
+#define XCAUSE_CLIC_XPIL_SHIFT		16
+#define XCAUSE_CLIC_XPIE		_UL(0x08000000)
+#define XCAUSE_CLIC_XPP			_UL(0x30000000)
+#define XCAUSE_CLIC_XINHV		_UL(0x40000000)
+
+/* mintstatus fields */
+#define MINTSTATUS_UIL			_UL(0x000000ff)
+#define MINTSTATUS_SIL			_UL(0x0000ff00)
+#define MINTSTATUS_SIL_SHIFT		8
+#define MINTSTATUS_MIL			_UL(0xff000000)
+#define MINTSTATUS_MIL_SHIFT		24
 
 #define IRQ_S_SOFT			1
 #define IRQ_VS_SOFT			2
@@ -354,6 +373,14 @@
 #define CSR_STVEC			0x105
 #define CSR_SCOUNTEREN			0x106
 
+/* Supervisor CLIC */
+#define CSR_STVT			0x107
+#define CSR_SNXTI			0x145
+#define CSR_SINTTHRESH			0x147
+#define CSR_SSCRATCHCSW			0x148
+#define CSR_SSCRATCHCSWL		0x149
+#define CSR_SINTSTATUS			0xdb1
+
 /* Supervisor Configuration */
 #define CSR_SENVCFG			0x10a
 
@@ -513,6 +540,14 @@
 /* Machine Configuration */
 #define CSR_MENVCFG			0x30a
 #define CSR_MENVCFGH			0x31a
+
+/* Machine CLIC */
+#define CSR_MTVT			0x307
+#define CSR_MNXTI			0x345
+#define CSR_MINTTHRESH			0x347
+#define CSR_MSCRATCHCSW			0x348
+#define CSR_MSCRATCHCSWL		0x349
+#define CSR_MINTSTATUS			0xfb1
 
 /* Machine Trap Handling */
 #define CSR_MSCRATCH			0x340
