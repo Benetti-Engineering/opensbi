@@ -56,6 +56,18 @@ int sbi_emulate_csr_read(int csr_num, struct sbi_trap_regs *regs,
 		else
 			ret = SBI_ENOTSUPP;
 		break;
+	case CSR_SIE:
+	case CSR_SIP:
+		/*
+		 * The xie and xip CSRs are inactive in CLIC mode: they
+		 * read as zero and ignore writes. Provide this to the
+		 * supervisor of harts which trap on them instead.
+		 */
+		if (sbi_hart_clic_mode() && prev_mode == PRV_S && !virt)
+			*csr_val = 0;
+		else
+			ret = SBI_ENOTSUPP;
+		break;
 	case CSR_CYCLE:
 		if (!hpm_allowed(csr_num - CSR_CYCLE, prev_mode, virt))
 			return SBI_ENOTSUPP;
@@ -161,6 +173,12 @@ int sbi_emulate_csr_write(int csr_num, struct sbi_trap_regs *regs,
 		if (prev_mode == PRV_S && !virt)
 			sbi_timer_set_delta(csr_val);
 		else
+			ret = SBI_ENOTSUPP;
+		break;
+	case CSR_SIE:
+	case CSR_SIP:
+		/* Inactive in CLIC mode, see sbi_emulate_csr_read() */
+		if (!sbi_hart_clic_mode() || prev_mode != PRV_S || virt)
 			ret = SBI_ENOTSUPP;
 		break;
 #if __riscv_xlen == 32

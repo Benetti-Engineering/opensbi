@@ -11,6 +11,18 @@
 #include <sbi/sbi_trap.h>
 
 	/*
+	 * In CLIC mode mcause also holds the state of the interrupted
+	 * context, only keep the exception code. This is harmless for a
+	 * hart in CLINT mode as only exceptions end up here.
+	 */
+.macro	EXPECTED_TRAP_EXCCODE __reg
+#ifdef CONFIG_CLIC_MODE
+	slli	\__reg, \__reg, __riscv_xlen - 12
+	srli	\__reg, \__reg, __riscv_xlen - 12
+#endif
+.endm
+
+	/*
 	 * We assume that faulting instruction is 4-byte long and blindly
 	 * increment SEPC by 4.
 	 *
@@ -19,13 +31,14 @@
 	 * A4 <- temporary
 	 */
 
-	.align 3
+	.align __TRAP_VECTOR_ALIGN
 	.global __sbi_expected_trap
 __sbi_expected_trap:
 	/* Without H-extension so, MTVAL2 and MTINST CSRs and GVA not available */
 	li	a4, MSTATUS_MPRV
 	csrc	CSR_MSTATUS, a4
 	csrr	a4, CSR_MCAUSE
+	EXPECTED_TRAP_EXCCODE a4
 	REG_S	a4, SBI_TRAP_INFO_OFFSET(cause)(a3)
 	csrr	a4, CSR_MTVAL
 	REG_S	a4, SBI_TRAP_INFO_OFFSET(tval)(a3)
@@ -37,13 +50,14 @@ __sbi_expected_trap:
 	csrw	CSR_MEPC, a4
 	mret
 
-	.align 3
+	.align __TRAP_VECTOR_ALIGN
 	.global __sbi_expected_trap_hext
 __sbi_expected_trap_hext:
 	/* With H-extension so, MTVAL2 and MTINST CSRs and GVA available */
 	li	a4, MSTATUS_MPRV
 	csrc	CSR_MSTATUS, a4
 	csrr	a4, CSR_MCAUSE
+	EXPECTED_TRAP_EXCCODE a4
 	REG_S	a4, SBI_TRAP_INFO_OFFSET(cause)(a3)
 	csrr	a4, CSR_MTVAL
 	REG_S	a4, SBI_TRAP_INFO_OFFSET(tval)(a3)

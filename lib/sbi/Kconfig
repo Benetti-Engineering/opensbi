@@ -16,6 +16,19 @@ config DEFAULT_HART_STACK_SIZE
 	range 8192 1048576
 	default 8192
 
+config CLIC_MODE
+	bool "CLIC interrupt mode support"
+	default n
+	help
+	  Support harts which take their interrupts in the CLIC mode of
+	  the RISC-V Core-Local Interrupt Controller instead of the CLINT
+	  mode. In CLIC mode the trap vectors are aligned to 64 bytes,
+	  xcause carries the state of the interrupted context next to
+	  the cause number and the xie/xip CSRs are inactive.
+
+	  A firmware built with this option still works on harts which
+	  only have the CLINT mode.
+
 config CONSOLE_EARLY_BUFFER_SIZE
 	int "Early console buffer size (bytes)"
 	default 256

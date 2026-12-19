@@ -93,6 +93,12 @@ static void __noreturn sbi_trap_error(const char *msg, int rc,
 	sbi_hart_hang();
 }
 
+/* Strip the state of the interrupted context from a CLIC mode xcause */
+static inline ulong sbi_trap_clic_cause(ulong cause)
+{
+	return cause & (MCAUSE_IRQ_MASK | XCAUSE_CLIC_EXCCODE);
+}
+
 /**
  * Redirect trap to lower privledge mode (S-mode or U-mode)
  *
@@ -109,6 +115,7 @@ int sbi_trap_redirect(struct sbi_trap_regs *regs,
 	bool prev_virt = sbi_regs_from_virt(regs);
 	/* By default, we redirect to HS-mode */
 	bool next_virt = false;
+	ulong tvec_mode = MTVEC_MODE;
 
 	/* Sanity check on previous mode */
 	prev_mode = sbi_mstatus_prev_mode(regs->mstatus);
@@ -202,10 +209,25 @@ int sbi_trap_redirect(struct sbi_trap_regs *regs,
 		/* Update S-mode exception info */
 		csr_write(CSR_STVAL, trap->tval);
 		csr_write(CSR_SEPC, regs->mepc);
-		csr_write(CSR_SCAUSE, trap->cause);
+		if (sbi_hart_clic_mode()) {
+			/*
+			 * A trap does not change the interrupt level of
+			 * the mode it comes from, so the previous level
+			 * of the injected trap is the current S-level.
+			 * scause.spp and scause.spie mirror the mstatus
+			 * bits which are restored from regs on the way
+			 * out.
+			 */
+			csr_write(CSR_SCAUSE, sbi_trap_clic_cause(trap->cause) |
+				  (((csr_read(CSR_MINTSTATUS) & MINTSTATUS_SIL) >>
+				    MINTSTATUS_SIL_SHIFT) << XCAUSE_CLIC_XPIL_SHIFT));
+			tvec_mode = MTVEC_CLIC_MODE_MASK;
+		} else {
+			csr_write(CSR_SCAUSE, trap->cause);
+		}
 
 		/* Set MEPC to S-mode exception vector base */
-		regs->mepc = csr_read(CSR_STVEC) & ~MTVEC_MODE;
+		regs->mepc = csr_read(CSR_STVEC) & ~tvec_mode;
 
 		/* Set MPP to S-mode */
 		regs->mstatus &= ~MSTATUS_MPP;
@@ -249,6 +271,27 @@ static int sbi_trap_nonaia_irq(unsigned long irq)
 			return 0;
 		}
 		return SBI_ENOENT;
+	}
+
+	return 0;
+}
+
+static int sbi_trap_clic_irq(unsigned long irq)
+{
+	/*
+	 * Every CLIC interrupt has its own cause. The machine timer and
+	 * software interrupts keep their CLINT mode numbers, all the other
+	 * machine-level interrupts belong to the irqchip driver.
+	 */
+	switch (irq) {
+	case IRQ_M_TIMER:
+		sbi_timer_process();
+		break;
+	case IRQ_M_SOFT:
+		sbi_ipi_process();
+		break;
+	default:
+		return sbi_irqchip_process();
 	}
 
 	return 0;
@@ -310,13 +353,27 @@ struct sbi_trap_context *sbi_trap_handler(struct sbi_trap_context *tcntx)
 	const struct sbi_trap_info *trap = &tcntx->trap;
 	struct sbi_trap_regs *regs = &tcntx->regs;
 	ulong mcause = tcntx->trap.cause;
+	ulong raw_mcause = mcause;
+	bool clic = sbi_hart_clic_mode();
+
+	/*
+	 * In CLIC mode mcause also holds the previous privilege mode,
+	 * interrupt enable and interrupt level. Only the cause is of
+	 * interest to the handlers.
+	 */
+	if (clic) {
+		mcause = sbi_trap_clic_cause(mcause);
+		tcntx->trap.cause = mcause;
+	}
 
 	/* Update trap context pointer */
 	tcntx->prev_context = sbi_trap_get_context(scratch);
 	sbi_trap_set_context(scratch, tcntx);
 
 	if (mcause & MCAUSE_IRQ_MASK) {
-		if (sbi_hart_has_extension(sbi_scratch_thishart_ptr(),
+		if (clic)
+			rc = sbi_trap_clic_irq(mcause & ~MCAUSE_IRQ_MASK);
+		else if (sbi_hart_has_extension(sbi_scratch_thishart_ptr(),
 					   SBI_HART_EXT_SMAIA))
 			rc = sbi_trap_aia_irq();
 		else
@@ -372,6 +429,15 @@ trap_done:
 
 	if (sbi_mstatus_prev_mode(regs->mstatus) != PRV_M)
 		sbi_sse_process_pending_events(regs);
+
+	/*
+	 * MRET takes the interrupt level to return to from mcause.mpil
+	 * which a nested trap has overwritten. mcause.mpp and mcause.mpie
+	 * mirror the mstatus bits, these are restored from regs after
+	 * returning from here.
+	 */
+	if (clic)
+		csr_write(CSR_MCAUSE, raw_mcause);
 
 	sbi_trap_set_context(scratch, tcntx->prev_context);
 	return tcntx;

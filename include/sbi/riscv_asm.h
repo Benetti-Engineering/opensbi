@@ -14,6 +14,16 @@
 
 /* clang-format off */
 
+/*
+ * Alignment (as a power of two) of everything written to mtvec: in CLIC
+ * mode the low six bits of xtvec are not part of the base address.
+ */
+#ifdef CONFIG_CLIC_MODE
+#define __TRAP_VECTOR_ALIGN	MTVEC_CLIC_ALIGN_SHIFT
+#else
+#define __TRAP_VECTOR_ALIGN	3
+#endif
+
 #ifdef __ASSEMBLER__
 #define __ASM_STR(x)	x
 #else

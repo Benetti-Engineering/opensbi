@@ -10,6 +10,7 @@
 #ifndef __SBI_HART_H__
 #define __SBI_HART_H__
 
+#include <sbi/riscv_asm.h>
 #include <sbi/riscv_barrier.h>
 #include <sbi/sbi_types.h>
 #include <sbi/sbi_bitops.h>
@@ -153,6 +154,18 @@ struct sbi_scratch;
 int sbi_hart_reinit(struct sbi_scratch *scratch);
 int sbi_hart_init(struct sbi_scratch *scratch, bool cold_boot);
 
+/*
+ * Check whether the calling hart takes its interrupts in CLIC mode. All
+ * the privilege modes of a hart share the interrupt mode selected with
+ * mtvec. Kept as a macro so it can be used by the expected trap helpers.
+ */
+#ifdef CONFIG_CLIC_MODE
+#define sbi_hart_clic_mode()						\
+	((csr_read(CSR_MTVEC) & MTVEC_MODE) == MTVEC_MODE_CLIC)
+#else
+#define sbi_hart_clic_mode()	false
+#endif
+
 extern void __sbi_expected_trap(void);
 extern void __sbi_expected_trap_hext(void);
 
@@ -170,6 +183,9 @@ extern void __sbi_expected_trap_hext(void);
 		if (__features->expected_trap)				\
 			__addr = __features->expected_trap;		\
 	}								\
+	/* Do not leave CLIC mode while the handler is swapped in */	\
+	if (sbi_hart_clic_mode())					\
+		__addr |= MTVEC_MODE_CLIC;				\
 	__addr;								\
 })
 

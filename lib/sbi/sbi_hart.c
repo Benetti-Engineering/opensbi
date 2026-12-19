@@ -812,6 +812,7 @@ sbi_hart_switch_mode(unsigned long arg0, unsigned long arg1,
 	unsigned long val;
 #endif
 	unsigned long tvec;
+	bool clic = sbi_hart_clic_mode();
 
 	switch (next_mode) {
 	case PRV_M:
@@ -827,6 +828,16 @@ sbi_hart_switch_mode(unsigned long arg0, unsigned long arg1,
 	default:
 		sbi_hart_hang();
 	}
+
+	/*
+	 * The hart can get here from an interrupt handler which does not
+	 * return, for instance when it is stopped and started again. Have
+	 * MRET go back to interrupt level 0, which some implementations
+	 * only do for an interrupt cause. mcause mirrors the MPP and MPIE
+	 * bits of mstatus, so this has to come first.
+	 */
+	if (clic)
+		csr_write(CSR_MCAUSE, MCAUSE_IRQ_MASK);
 
 	val = csr_read(CSR_MSTATUS);
 	val = INSERT_FIELD(val, MSTATUS_MPP, next_mode);
@@ -855,6 +866,16 @@ sbi_hart_switch_mode(unsigned long arg0, unsigned long arg1,
 	 */
 	tvec = next_addr & ~MTVEC_MODE;
 
+	/*
+	 * A hart in CLIC mode runs all its privilege modes in CLIC mode:
+	 * the vector base is aligned to 64 bytes and the xie CSRs are
+	 * inactive, some implementations even trap on them.
+	 */
+	if (clic) {
+		tvec &= ~MTVEC_CLIC_MODE_MASK;
+		tvec |= MTVEC_MODE_CLIC;
+	}
+
 	if (next_mode == PRV_S) {
 		if (next_virt) {
 			csr_write(CSR_VSTVEC, tvec);
@@ -864,7 +885,8 @@ sbi_hart_switch_mode(unsigned long arg0, unsigned long arg1,
 		} else {
 			csr_write(CSR_STVEC, tvec);
 			csr_write(CSR_SSCRATCH, 0);
-			csr_write(CSR_SIE, 0);
+			if (!clic)
+				csr_write(CSR_SIE, 0);
 			csr_write(CSR_SATP, 0);
 		}
 	} else if (next_mode == PRV_U) {
