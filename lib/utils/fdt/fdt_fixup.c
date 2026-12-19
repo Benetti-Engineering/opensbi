@@ -264,6 +264,11 @@ void fdt_aplic_fixup(void *fdt)
 	fdt_fixup_node(fdt, "riscv,aplic");
 }
 
+void fdt_clic_fixup(void *fdt)
+{
+	fdt_fixup_node(fdt, "riscv,clic");
+}
+
 void fdt_imsic_fixup(void *fdt)
 {
 	fdt_fixup_node(fdt, "riscv,imsics");
@@ -521,6 +526,8 @@ void fdt_fixups(void *fdt)
 	struct fdt_general_fixup *f;
 
 	fdt_aplic_fixup(fdt);
+
+	fdt_clic_fixup(fdt);
 
 	fdt_imsic_fixup(fdt);
 

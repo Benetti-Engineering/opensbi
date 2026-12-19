@@ -59,6 +59,18 @@ void fdt_cpu_fixup(void *fdt);
 void fdt_aplic_fixup(void *fdt);
 
 /**
+ * Fix up the CLIC nodes in the device tree
+ *
+ * This routine disables CLIC nodes which are not accessible to the next
+ * booting stage based on currently assigned domain.
+ *
+ * It is recommended that platform codes call this helper in their final_init()
+ *
+ * @param fdt: device tree blob
+ */
+void fdt_clic_fixup(void *fdt);
+
+/**
  * Fix up the IMSIC nodes in the device tree
  *
  * This routine disables IMSIC nodes which are not accessible to the next
