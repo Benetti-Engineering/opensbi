@@ -15,6 +15,7 @@
 #include <sbi/sbi_error.h>
 #include <sbi/sbi_hart.h>
 #include <sbi/sbi_hartmask.h>
+#include <sbi/sbi_irqchip.h>
 #include <sbi/sbi_platform.h>
 #include <sbi/sbi_pmu.h>
 #include <sbi/sbi_scratch.h>
@@ -170,12 +171,12 @@ static void __sbi_timer_update_device(struct timer_state *tstate)
 	if (sbi_list_empty(&tstate->event_list)) {
 		if (timer_dev->timer_event_stop)
 			timer_dev->timer_event_stop();
-		csr_clear(CSR_MIE, MIP_MTIP);
+		sbi_irqchip_local_disable(IRQ_M_TIMER);
 	} else {
 		ev = sbi_list_first_entry(&tstate->event_list, struct sbi_timer_event, head);
 		if (timer_dev->timer_event_start)
 			timer_dev->timer_event_start(ev->time_stamp);
-		csr_set(CSR_MIE, MIP_MTIP);
+		sbi_irqchip_local_enable(IRQ_M_TIMER);
 	}
 }
 
@@ -271,13 +272,13 @@ static void sbi_timer_smode_event_callback(struct sbi_timer_event *ev,
 	 * only invoked if M-mode programs the timer for its own purpose.
 	 */
 	if (!sbi_hart_has_extension(sbi_scratch_thishart_ptr(), SBI_HART_EXT_SSTC))
-		csr_set(CSR_MIP, MIP_STIP);
+		sbi_irqchip_local_set_pending(IRQ_S_TIMER);
 }
 
 static void sbi_timer_smode_event_cleanup(struct sbi_timer_event *ev)
 {
 	if (!sbi_hart_has_extension(sbi_scratch_thishart_ptr(), SBI_HART_EXT_SSTC))
-		csr_clear(CSR_MIP, MIP_STIP);
+		sbi_irqchip_local_clear_pending(IRQ_S_TIMER);
 }
 
 void sbi_timer_smode_event_start(u64 next_event)
@@ -294,7 +295,7 @@ void sbi_timer_smode_event_start(u64 next_event)
 	if (sbi_hart_has_extension(sbi_scratch_thishart_ptr(), SBI_HART_EXT_SSTC)) {
 		csr_write64(CSR_STIMECMP, next_event);
 	} else {
-		csr_clear(CSR_MIP, MIP_STIP);
+		sbi_irqchip_local_clear_pending(IRQ_S_TIMER);
 		sbi_timer_event_start(&tstate->smode_ev, next_event);
 	}
 }

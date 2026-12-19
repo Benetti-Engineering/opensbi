@@ -7,7 +7,9 @@
  *   Anup Patel <apatel@ventanamicro.com>
  */
 
+#include <sbi/riscv_asm.h>
 #include <sbi/sbi_console.h>
+#include <sbi/sbi_error.h>
 #include <sbi/sbi_heap.h>
 #include <sbi/sbi_hsm.h>
 #include <sbi/sbi_irqchip.h>
@@ -59,6 +61,64 @@ struct sbi_irqchip_hart_data {
 
 static unsigned long irqchip_hart_data_off;
 static SBI_LIST_HEAD(irqchip_list);
+static const struct sbi_irqchip_local_ops *irqchip_local_ops;
+
+static inline const struct sbi_irqchip_local_ops *sbi_irqchip_local_ops(void)
+{
+	return irqchip_local_ops;
+}
+
+void sbi_irqchip_local_enable(u32 irq)
+{
+	const struct sbi_irqchip_local_ops *ops = sbi_irqchip_local_ops();
+
+	if (ops)
+		ops->enable(irq);
+	else
+		csr_set(CSR_MIE, BIT(irq));
+}
+
+void sbi_irqchip_local_disable(u32 irq)
+{
+	const struct sbi_irqchip_local_ops *ops = sbi_irqchip_local_ops();
+
+	if (ops)
+		ops->disable(irq);
+	else
+		csr_clear(CSR_MIE, BIT(irq));
+}
+
+void sbi_irqchip_local_set_pending(u32 irq)
+{
+	const struct sbi_irqchip_local_ops *ops = sbi_irqchip_local_ops();
+
+	if (ops)
+		ops->set_pending(irq);
+	else
+		csr_set(CSR_MIP, BIT(irq));
+}
+
+void sbi_irqchip_local_clear_pending(u32 irq)
+{
+	const struct sbi_irqchip_local_ops *ops = sbi_irqchip_local_ops();
+
+	if (ops)
+		ops->clear_pending(irq);
+	else
+		csr_clear(CSR_MIP, BIT(irq));
+}
+
+int sbi_irqchip_set_local_ops(const struct sbi_irqchip_local_ops *ops)
+{
+	if (!ops || !ops->enable || !ops->disable ||
+	    !ops->set_pending || !ops->clear_pending)
+		return SBI_EINVAL;
+	if (irqchip_local_ops && irqchip_local_ops != ops)
+		return SBI_EALREADY;
+
+	irqchip_local_ops = ops;
+	return 0;
+}
 
 int sbi_irqchip_process(void)
 {
@@ -574,7 +634,7 @@ int sbi_irqchip_init(struct sbi_scratch *scratch, bool cold_boot)
 
 	hd = sbi_scratch_thishart_offset_ptr(irqchip_hart_data_off);
 	if (hd && hd->chip && hd->chip->process_hwirqs)
-		csr_set(CSR_MIE, MIP_MEIP);
+		sbi_irqchip_local_enable(IRQ_M_EXT);
 
 	return 0;
 }
@@ -616,5 +676,5 @@ skip_migrate:
 
 	hd = sbi_scratch_thishart_offset_ptr(irqchip_hart_data_off);
 	if (hd && hd->chip && hd->chip->process_hwirqs)
-		csr_clear(CSR_MIE, MIP_MEIP);
+		sbi_irqchip_local_disable(IRQ_M_EXT);
 }

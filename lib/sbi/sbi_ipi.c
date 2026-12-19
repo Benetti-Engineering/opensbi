@@ -18,6 +18,7 @@
 #include <sbi/sbi_heap.h>
 #include <sbi/sbi_hsm.h>
 #include <sbi/sbi_init.h>
+#include <sbi/sbi_irqchip.h>
 #include <sbi/sbi_ipi.h>
 #include <sbi/sbi_list.h>
 #include <sbi/sbi_platform.h>
@@ -206,7 +207,7 @@ void sbi_ipi_event_destroy(u32 event)
 
 static void sbi_ipi_process_smode(struct sbi_scratch *scratch)
 {
-	csr_set(CSR_MIP, MIP_SSIP);
+	sbi_irqchip_local_set_pending(IRQ_S_SOFT);
 }
 
 static struct sbi_ipi_event_ops ipi_smode_ops = {
@@ -223,7 +224,7 @@ int sbi_ipi_send_smode(ulong hmask, ulong hbase)
 
 void sbi_ipi_clear_smode(void)
 {
-	csr_clear(CSR_MIP, MIP_SSIP);
+	sbi_irqchip_local_clear_pending(IRQ_S_SOFT);
 }
 
 static int sbi_ipi_update_halt(struct sbi_scratch *scratch,
@@ -389,7 +390,7 @@ int sbi_ipi_init(struct sbi_scratch *scratch, bool cold_boot)
 	sbi_ipi_raw_clear(true);
 
 	/* Enable software interrupts */
-	csr_set(CSR_MIE, MIP_MSIP);
+	sbi_irqchip_local_enable(IRQ_M_SOFT);
 
 	return 0;
 }
@@ -397,7 +398,7 @@ int sbi_ipi_init(struct sbi_scratch *scratch, bool cold_boot)
 void sbi_ipi_exit(struct sbi_scratch *scratch)
 {
 	/* Disable software interrupts */
-	csr_clear(CSR_MIE, MIP_MSIP);
+	sbi_irqchip_local_disable(IRQ_M_SOFT);
 
 	/* Process pending IPIs */
 	sbi_ipi_process();

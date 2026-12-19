@@ -84,6 +84,44 @@ struct sbi_irqchip_device {
 };
 
 /**
+ * Hart-local interrupt operations
+ *
+ * The hart-local interrupts (software, timer and external interrupts of
+ * each privilege mode) are enabled and injected through the xie and xip
+ * CSRs unless the hart-level interrupt controller takes them over, as
+ * CLIC does. All operations act on the calling hart and take the
+ * interrupt number (IRQ_S_SOFT, IRQ_M_TIMER, ...).
+ */
+struct sbi_irqchip_local_ops {
+	/** Enable a hart-local interrupt */
+	void (*enable)(u32 irq);
+
+	/** Disable a hart-local interrupt */
+	void (*disable)(u32 irq);
+
+	/** Mark a hart-local interrupt as pending */
+	void (*set_pending)(u32 irq);
+
+	/** Clear a pending hart-local interrupt */
+	void (*clear_pending)(u32 irq);
+};
+
+/** Enable a hart-local interrupt on the calling hart */
+void sbi_irqchip_local_enable(u32 irq);
+
+/** Disable a hart-local interrupt on the calling hart */
+void sbi_irqchip_local_disable(u32 irq);
+
+/** Mark a hart-local interrupt as pending on the calling hart */
+void sbi_irqchip_local_set_pending(u32 irq);
+
+/** Clear a pending hart-local interrupt on the calling hart */
+void sbi_irqchip_local_clear_pending(u32 irq);
+
+/** Override the CSR based hart-local interrupt operations */
+int sbi_irqchip_set_local_ops(const struct sbi_irqchip_local_ops *ops);
+
+/**
  * Process external interrupts
  *
  * This function is called by sbi_trap_handler() to handle external

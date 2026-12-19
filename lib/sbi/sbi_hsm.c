@@ -20,6 +20,7 @@
 #include <sbi/sbi_hartmask.h>
 #include <sbi/sbi_hsm.h>
 #include <sbi/sbi_init.h>
+#include <sbi/sbi_irqchip.h>
 #include <sbi/sbi_ipi.h>
 #include <sbi/sbi_scratch.h>
 #include <sbi/sbi_system.h>
@@ -166,7 +167,8 @@ static void sbi_hsm_hart_wait(struct sbi_scratch *scratch)
 	saved_mie = csr_read(CSR_MIE);
 
 	/* Set MSIE and MEIE bits to receive IPI */
-	csr_set(CSR_MIE, MIP_MSIP | MIP_MEIP);
+	sbi_irqchip_local_enable(IRQ_M_SOFT);
+	sbi_irqchip_local_enable(IRQ_M_EXT);
 
 	/* Wait for state transition requested by sbi_hsm_hart_start() */
 	while (atomic_read(&hdata->state) != SBI_HSM_STATE_START_PENDING) {
