@@ -98,7 +98,7 @@ fail_free_data:
 
 static const struct fdt_match irqchip_clic_match[] = {
 	{ .compatible = "esp,esp32s31-clic",
-	  .data = (void *)CLIC_FLAG_SELF_BANK },
+	  .data = (void *)(CLIC_FLAG_SELF_BANK | CLIC_FLAG_MTIMER_EDGE) },
 	{ .compatible = "riscv,clic" },
 	{ /* sentinel */ }
 };

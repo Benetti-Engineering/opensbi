@@ -29,6 +29,14 @@ config CLIC_MODE
 	  A firmware built with this option still works on harts which
 	  only have the CLINT mode.
 
+config RV32_NO_MSTATUSH
+	bool "RV32 harts without the mstatush CSR"
+	default n
+	help
+	  Do not access the mstatush CSR of RV32 harts which predate it
+	  and trap on it. Such harts cannot have the hypervisor nor the
+	  M-mode double trap extension.
+
 config CONSOLE_EARLY_BUFFER_SIZE
 	int "Early console buffer size (bytes)"
 	default 256

@@ -40,7 +40,9 @@
 .endm
 
 .macro CLEAR_MDT tmp
-#if __riscv_xlen == 32
+#if defined(CONFIG_RV32_NO_MSTATUSH)
+	/* Neither mstatush nor the M-mode double trap extension */
+#elif __riscv_xlen == 32
 	lw	\tmp, _mstatush_present
 	beqz	\tmp, .Lskip_mdt_\@
 	li 	\tmp, MSTATUSH_MDT
@@ -205,7 +207,7 @@ _bss_zero:
 	add	s4, s4, __SIZEOF_POINTER__
 	blt	s4, s5, _bss_zero
 
-#if __riscv_xlen == 32
+#if __riscv_xlen == 32 && !defined(CONFIG_RV32_NO_MSTATUSH)
 	/*
 	 * mstatush only exists since privileged spec v1.12. Without it the
 	 * csrc traps to 1: and _mstatush_present stays zero. Such a hart
@@ -523,7 +525,7 @@ _boot_lottery:
 	RISCV_PTR	0
 _boot_status:
 	RISCV_PTR	0
-#if __riscv_xlen == 32
+#if __riscv_xlen == 32 && !defined(CONFIG_RV32_NO_MSTATUSH)
 _mstatush_present:
 	.word	0
 #endif

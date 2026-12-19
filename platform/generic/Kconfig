@@ -47,6 +47,12 @@ config PLATFORM_ANDES_QILAI
 	select ANDES_SBI
 	default n
 
+config PLATFORM_ESPRESSIF_ESP32S31
+	bool "Espressif ESP32-S31 support"
+	depends on FDT_IRQCHIP_CLIC
+	select RV32_NO_MSTATUSH
+	default n
+
 config PLATFORM_ESWIN_EIC770X
 	bool "ESWIN EIC770X support"
 	default n

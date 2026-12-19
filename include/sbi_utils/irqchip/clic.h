@@ -46,6 +46,11 @@
  * are not laid out one after the other.
  */
 #define CLIC_FLAG_SELF_BANK		BIT(0)
+/*
+ * The machine timer interrupt is a latched edge: its pending bit has to be
+ * cleared by software.
+ */
+#define CLIC_FLAG_MTIMER_EDGE		BIT(1)
 
 struct clic_data {
 	/* Private members */

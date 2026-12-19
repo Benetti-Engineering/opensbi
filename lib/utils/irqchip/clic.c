@@ -64,9 +64,17 @@ static void clic_local_enable(u32 irq)
 
 static void clic_local_disable(u32 irq)
 {
-	if (sbi_hart_clic_mode())
+	if (sbi_hart_clic_mode()) {
 		clic_local_write(irq, CLIC_INT_IE, 0);
-	else
+		/*
+		 * The machine timer interrupt is disabled once it is taken
+		 * and until the next event is programmed: this is where a
+		 * latched one is acknowledged.
+		 */
+		if (irq == IRQ_M_TIMER &&
+		    (clic_dev->flags & CLIC_FLAG_MTIMER_EDGE))
+			clic_local_write(irq, CLIC_INT_IP, 0);
+	} else
 		csr_clear(CSR_MIE, BIT(irq));
 }
 
@@ -199,6 +207,9 @@ static int clic_warm_irqchip_init(struct sbi_irqchip_device *dev)
 		else
 			attr = INSERT_FIELD(0, CLIC_INT_ATTR_MODE, PRV_M);
 		if (i == IRQ_S_SOFT || i == IRQ_S_TIMER)
+			attr |= CLIC_INT_ATTR_TRIG_EDGE;
+		if (i == IRQ_M_TIMER &&
+		    (clic_dev->flags & CLIC_FLAG_MTIMER_EDGE))
 			attr |= CLIC_INT_ATTR_TRIG_EDGE;
 
 		writeb(0, clic_int_reg(base, i, CLIC_INT_IE));
