@@ -10,6 +10,9 @@
 carray-fdt_early_drivers-$(CONFIG_FDT_RESET_ATCWDT200) += fdt_reset_atcwdt200
 libsbiutils-objs-$(CONFIG_FDT_RESET_ATCWDT200) += reset/fdt_reset_atcwdt200.o
 
+carray-fdt_early_drivers-$(CONFIG_FDT_RESET_BL808) += fdt_reset_bl808
+libsbiutils-objs-$(CONFIG_FDT_RESET_BL808) += reset/fdt_reset_bl808.o
+
 carray-fdt_early_drivers-$(CONFIG_FDT_RESET_GPIO) += fdt_poweroff_gpio
 carray-fdt_early_drivers-$(CONFIG_FDT_RESET_GPIO) += fdt_reset_gpio
 libsbiutils-objs-$(CONFIG_FDT_RESET_GPIO) += reset/fdt_reset_gpio.o
