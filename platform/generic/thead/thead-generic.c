@@ -90,6 +90,7 @@ static const struct thead_generic_quirks thead_pmu_jtlb_quirks = {
 };
 
 static const struct fdt_match thead_generic_match[] = {
+	{ .compatible = "bflb,bl808", .data = &thead_pmu_quirks },
 	{ .compatible = "canaan,kendryte-k230", .data = &thead_pmu_quirks },
 	{ .compatible = "sophgo,cv1800b", .data = &thead_pmu_quirks },
 	{ .compatible = "sophgo,cv1812h", .data = &thead_pmu_quirks },
