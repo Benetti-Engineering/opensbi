@@ -14,6 +14,10 @@ config FDT_RESET_ATCWDT200
 	depends on FDT_HSM_ANDES_ATCSMU
 	default n
 
+config FDT_RESET_BL808
+	bool "Bouffalo Lab BL808 FDT reset driver"
+	default n
+
 config FDT_RESET_GPIO
 	bool "GPIO FDT reset driver"
 	depends on FDT_GPIO
